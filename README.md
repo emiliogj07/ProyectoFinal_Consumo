@@ -86,3 +86,40 @@ Aire Acondicionado 12000 BTU,CLIMATIZACION,1200,8,1,true
 Nevera Inverter,LINEA_BLANCA,180,24,1,true
 Televisor 55 Pulgadas,ELECTRONICA,120,5,2,false
 ```
+
+Inicio de sesión:
+
+<img width="986" height="591" alt="image" src="https://github.com/user-attachments/assets/c468122e-a5e6-4131-9105-636fb56170f8" />
+
+Registro:
+
+<img width="628" height="382" alt="image" src="https://github.com/user-attachments/assets/f3944343-48e0-48a4-a800-4d48b551211e" />
+
+Overview:
+<img width="1279" height="788" alt="image" src="https://github.com/user-attachments/assets/e7c7cebf-11c6-4e91-9ef5-aeee03a821b4" />
+
+Electrodomésticos:
+
+<img width="1280" height="791" alt="image" src="https://github.com/user-attachments/assets/957c559b-c2e5-40b9-b036-aef5d83713b1" />
+
+Tarifas:
+<img width="1280" height="795" alt="image" src="https://github.com/user-attachments/assets/2a6207e2-fde2-4e4d-b037-dd7ef9c6b4dd" />
+
+Historial:
+
+<img width="1284" height="792" alt="image" src="https://github.com/user-attachments/assets/7a1e27b3-665e-42e7-aa0f-137abb73c178" />
+
+Acerca De:
+
+<img width="1284" height="791" alt="image" src="https://github.com/user-attachments/assets/f78ca25f-3b53-4199-92d0-11000e1d8e41" />
+
+Cerrar Sesión: Te envía directo al login.
+Cerrar: Cierra la solución.
+
+
+
+
+
+
+
+
