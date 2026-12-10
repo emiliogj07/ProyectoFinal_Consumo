@@ -73,7 +73,9 @@ public class DashboardController {
     private DefaultTableModel modeloHistorial;
 
     private List<Electrodomestico> listaEquipos = new ArrayList<>();
+    private List<Electrodomestico> listaEquiposTabla = new ArrayList<>();
     private List<Tarifa> listaTarifas = new ArrayList<>();
+    private List<Tarifa> listaTarifasTabla = new ArrayList<>();
     private List<RegistroConsumo> listaHistorial = new ArrayList<>();
 
     public DashboardController(MainDashboard vista, Usuario usuario) {
@@ -94,17 +96,25 @@ public class DashboardController {
         cargarTodo();
     }
 
+    // Configura los datos del usuario y los permisos segun su rol
     private void inicializarVista() {
         panelMonitor.getLblSaludo().setText("¡Bienvenido, " + usuarioActual.getNombre() + "!");
         panelMonitor.getLblUsuarioBadge().setText(usuarioActual.getNombre() + " (" + usuarioActual.getRol() + ")");
 
         boolean esAdmin = usuarioActual.esAdmin();
+        panelTarifas.getBtnTarifaAgregar().setEnabled(esAdmin);
         panelTarifas.getBtnTarifaEditar().setEnabled(esAdmin);
+        panelTarifas.getBtnTarifaEliminar().setEnabled(esAdmin);
+
         if (!esAdmin) {
-            panelTarifas.getBtnTarifaEditar().setToolTipText("Solo usuarios ADMIN pueden editar tarifas.");
+            String aviso = "Solo usuarios ADMIN pueden administrar tarifas.";
+            panelTarifas.getBtnTarifaAgregar().setToolTipText(aviso);
+            panelTarifas.getBtnTarifaEditar().setToolTipText(aviso);
+            panelTarifas.getBtnTarifaEliminar().setToolTipText(aviso);
         }
     }
 
+    // Define columnas de solo lectura para las cuatro tablas
     private void configurarTablas() {
         modeloRecientes = crearModeloSoloLectura(
                 new String[]{"Fecha", "Período", "Consumo (kWh)", "Costo (RD$)", "Estado"});
@@ -138,13 +148,15 @@ public class DashboardController {
         };
     }
 
+    // Conecta los eventos de navegacion, botones y campos de busqueda
     private void configurarEventos() {
-        // Navegación del menú lateral
         vista.getBtnNavMonitor().addActionListener(e -> vista.mostrarVista("MONITOR"));
         vista.getBtnNavEquipos().addActionListener(e -> vista.mostrarVista("EQUIPOS"));
         vista.getBtnNavTarifas().addActionListener(e -> vista.mostrarVista("TARIFAS"));
         vista.getBtnNavHistorial().addActionListener(e -> vista.mostrarVista("HISTORIAL"));
+        vista.getBtnNavAcercaDe().addActionListener(e -> vista.mostrarVista("ACERCA_DE"));
         vista.getBtnCerrarSesion().addActionListener(e -> cerrarSesion());
+        vista.getBtnSalir().addActionListener(e -> salirAplicacion());
 
         vista.addWindowListener(new WindowAdapter() {
             @Override
@@ -153,25 +165,35 @@ public class DashboardController {
             }
         });
 
-        // Monitor en Vivo
         panelMonitor.getBtnPresupuesto().addActionListener(e -> actualizarPresupuesto());
         panelMonitor.getBtnIniciarSimulador().addActionListener(e -> iniciarSimulador());
         panelMonitor.getBtnDetenerSimulador().addActionListener(e -> detenerSimulador());
         panelMonitor.getBtnCerrarMes().addActionListener(e -> cerrarMesYGuardar());
         panelMonitor.getBtnVerHistorial().addActionListener(e -> vista.mostrarVista("HISTORIAL"));
 
-        // Electrodomésticos
         panelEquipos.getBtnEqAgregar().addActionListener(e -> agregarElectrodomestico());
         panelEquipos.getBtnEqEditar().addActionListener(e -> editarElectrodomestico());
         panelEquipos.getBtnEqEliminar().addActionListener(e -> eliminarElectrodomestico());
         panelEquipos.getBtnEqToggle().addActionListener(e -> alternarEstadoElectrodomestico());
         panelEquipos.getBtnEqImportar().addActionListener(e -> importarElectrodomesticos());
+        panelEquipos.getBtnEqBuscar().addActionListener(e -> buscarElectrodomesticos());
+        panelEquipos.getTxtEqBuscar().addActionListener(e -> buscarElectrodomesticos());
+        panelEquipos.getBtnEqVerTodos().addActionListener(e -> {
+            panelEquipos.getTxtEqBuscar().setText("");
+            cargarElectrodomesticos();
+        });
 
-        // Tarifas
+        panelTarifas.getBtnTarifaAgregar().addActionListener(e -> agregarTarifa());
         panelTarifas.getBtnTarifaEditar().addActionListener(e -> editarTarifa());
+        panelTarifas.getBtnTarifaEliminar().addActionListener(e -> eliminarTarifa());
         panelTarifas.getBtnCalcularRapido().addActionListener(e -> calcularConsumoRapido());
+        panelTarifas.getBtnTarifaBuscar().addActionListener(e -> buscarTarifas());
+        panelTarifas.getTxtTarifaBuscar().addActionListener(e -> buscarTarifas());
+        panelTarifas.getBtnTarifaVerTodas().addActionListener(e -> {
+            panelTarifas.getTxtTarifaBuscar().setText("");
+            cargarTarifas();
+        });
 
-        // Historial
         panelHistorial.getBtnFiltrarHistorial().addActionListener(e -> filtrarHistorial());
         panelHistorial.getBtnMostrarTodo().addActionListener(e -> cargarHistorial(null, null));
         panelHistorial.getBtnExportarTXT().addActionListener(e -> exportarFacturaTXT());
@@ -189,6 +211,18 @@ public class DashboardController {
         simulador.detener();
         new LoginForm().setVisible(true);
         vista.dispose();
+    }
+
+    // Solicita confirmacion antes de cerrar toda la aplicacion
+    private void salirAplicacion() {
+        int confirm = JOptionPane.showConfirmDialog(vista,
+                "¿Deseas salir de Contador de Consumo Eléctrico?",
+                "Confirmar salida", JOptionPane.YES_NO_OPTION);
+        if (confirm == JOptionPane.YES_OPTION) {
+            simulador.detener();
+            vista.dispose();
+            System.exit(0);
+        }
     }
 
     // Actualiza las tarjetas KPI y la barra de presupuesto del monitor
@@ -290,12 +324,31 @@ public class DashboardController {
         }
     }
 
-    // Gestión de electrodomésticos
+    // Carga todos los electrodomesticos del usuario y actualiza el monitor
     private void cargarElectrodomesticos() {
         listaEquipos = electrodomesticoDAO.listarPorUsuario(usuarioActual.getId());
-        modeloEquipos.setRowCount(0);
+        listaEquiposTabla = new ArrayList<>(listaEquipos);
+        llenarTablaEquipos(listaEquiposTabla);
+        actualizarMonitor();
+    }
 
-        for (Electrodomestico eq : listaEquipos) {
+    // Busca electrodomesticos por ID, nombre o categoria
+    private void buscarElectrodomesticos() {
+        String criterio = panelEquipos.getTxtEqBuscar().getText().trim();
+        if (criterio.isEmpty()) {
+            cargarElectrodomesticos();
+            return;
+        }
+        listaEquiposTabla = electrodomesticoDAO.buscarPorCriterio(usuarioActual.getId(), criterio);
+        llenarTablaEquipos(listaEquiposTabla);
+        if (listaEquiposTabla.isEmpty()) {
+            mostrarAviso("No se encontraron electrodomésticos para: " + criterio);
+        }
+    }
+
+    private void llenarTablaEquipos(List<Electrodomestico> equipos) {
+        modeloEquipos.setRowCount(0);
+        for (Electrodomestico eq : equipos) {
             modeloEquipos.addRow(new Object[]{
                 eq.getId(),
                 eq.getNombre(),
@@ -307,7 +360,6 @@ public class DashboardController {
                 String.format(Locale.US, "%.2f", eq.calcularConsumoMensualKwh())
             });
         }
-        actualizarMonitor();
     }
 
     private Electrodomestico mostrarDialogoEquipo(Electrodomestico existente) {
@@ -380,6 +432,7 @@ public class DashboardController {
         try {
             Electrodomestico nuevo = mostrarDialogoEquipo(null);
             if (nuevo != null && electrodomesticoDAO.insertar(nuevo)) {
+                panelEquipos.getTxtEqBuscar().setText("");
                 cargarElectrodomesticos();
             }
         } catch (NumberFormatException ex) {
@@ -391,13 +444,14 @@ public class DashboardController {
 
     private void editarElectrodomestico() {
         int fila = panelEquipos.getTblElectrodomesticos().getSelectedRow();
-        if (fila < 0 || fila >= listaEquipos.size()) {
+        if (fila < 0 || fila >= listaEquiposTabla.size()) {
             mostrarAviso("Selecciona un electrodoméstico de la tabla para editar.");
             return;
         }
         try {
-            Electrodomestico editado = mostrarDialogoEquipo(listaEquipos.get(fila));
+            Electrodomestico editado = mostrarDialogoEquipo(listaEquiposTabla.get(fila));
             if (editado != null && electrodomesticoDAO.actualizar(editado)) {
+                panelEquipos.getTxtEqBuscar().setText("");
                 cargarElectrodomesticos();
             }
         } catch (NumberFormatException ex) {
@@ -409,26 +463,28 @@ public class DashboardController {
 
     private void eliminarElectrodomestico() {
         int fila = panelEquipos.getTblElectrodomesticos().getSelectedRow();
-        if (fila < 0 || fila >= listaEquipos.size()) {
+        if (fila < 0 || fila >= listaEquiposTabla.size()) {
             mostrarAviso("Selecciona un electrodoméstico de la tabla para eliminar.");
             return;
         }
-        Electrodomestico eq = listaEquipos.get(fila);
+        Electrodomestico eq = listaEquiposTabla.get(fila);
         int confirm = JOptionPane.showConfirmDialog(vista, "¿Eliminar \"" + eq.getNombre() + "\"?",
                 "Confirmar eliminación", JOptionPane.YES_NO_OPTION);
         if (confirm == JOptionPane.YES_OPTION && electrodomesticoDAO.eliminar(eq.getId())) {
+            panelEquipos.getTxtEqBuscar().setText("");
             cargarElectrodomesticos();
         }
     }
 
     private void alternarEstadoElectrodomestico() {
         int fila = panelEquipos.getTblElectrodomesticos().getSelectedRow();
-        if (fila < 0 || fila >= listaEquipos.size()) {
+        if (fila < 0 || fila >= listaEquiposTabla.size()) {
             mostrarAviso("Selecciona un electrodoméstico de la tabla.");
             return;
         }
-        Electrodomestico eq = listaEquipos.get(fila);
+        Electrodomestico eq = listaEquiposTabla.get(fila);
         if (electrodomesticoDAO.cambiarEstadoEncendido(eq.getId(), !eq.isEncendido())) {
+            panelEquipos.getTxtEqBuscar().setText("");
             cargarElectrodomesticos();
         }
     }
@@ -447,6 +503,7 @@ public class DashboardController {
                 return;
             }
             int insertados = electrodomesticoDAO.insertarLote(lote);
+            panelEquipos.getTxtEqBuscar().setText("");
             cargarElectrodomesticos();
             JOptionPane.showMessageDialog(vista, "Se importaron " + insertados + " electrodomésticos.",
                     "Importación completada", JOptionPane.INFORMATION_MESSAGE);
@@ -456,12 +513,30 @@ public class DashboardController {
         }
     }
 
-    // Gestión de tarifas y calculadora rápida
+    // Carga todos los tramos tarifarios desde MySQL
     private void cargarTarifas() {
         listaTarifas = tarifaDAO.listarTodas();
-        modeloTarifas.setRowCount(0);
+        listaTarifasTabla = new ArrayList<>(listaTarifas);
+        llenarTablaTarifas(listaTarifasTabla);
+    }
 
-        for (Tarifa t : listaTarifas) {
+    // Busca tramos tarifarios por ID o nombre
+    private void buscarTarifas() {
+        String criterio = panelTarifas.getTxtTarifaBuscar().getText().trim();
+        if (criterio.isEmpty()) {
+            cargarTarifas();
+            return;
+        }
+        listaTarifasTabla = tarifaDAO.buscarPorCriterio(criterio);
+        llenarTablaTarifas(listaTarifasTabla);
+        if (listaTarifasTabla.isEmpty()) {
+            mostrarAviso("No se encontraron tarifas para: " + criterio);
+        }
+    }
+
+    private void llenarTablaTarifas(List<Tarifa> tarifas) {
+        modeloTarifas.setRowCount(0);
+        for (Tarifa t : tarifas) {
             String maxTexto = t.getRangoMax() != null
                     ? String.format(Locale.US, "%.0f", t.getRangoMax())
                     : "En adelante";
@@ -476,42 +551,104 @@ public class DashboardController {
         }
     }
 
-    private void editarTarifa() {
-        int fila = panelTarifas.getTblTarifas().getSelectedRow();
-        if (fila < 0 || fila >= listaTarifas.size()) {
-            mostrarAviso("Selecciona un tramo de la tabla de tarifas.");
-            return;
-        }
-        Tarifa t = listaTarifas.get(fila);
-
-        JTextField txtNombre = new JTextField(t.getNombreTramo());
-        JTextField txtPrecio = new JTextField(String.valueOf(t.getPrecioKwh()));
-        JTextField txtCargoFijo = new JTextField(String.valueOf(t.getCargoFijo()));
+    // Muestra el formulario modal para crear o editar una tarifa
+    private Tarifa mostrarDialogoTarifa(Tarifa existente) {
+        JTextField txtNombre = new JTextField(existente != null ? existente.getNombreTramo() : "");
+        JTextField txtMin = new JTextField(existente != null ? String.valueOf(existente.getRangoMin()) : "0");
+        JTextField txtMax = new JTextField(existente != null && existente.getRangoMax() != null
+                ? String.valueOf(existente.getRangoMax()) : "");
+        JTextField txtPrecio = new JTextField(existente != null ? String.valueOf(existente.getPrecioKwh()) : "");
+        JTextField txtCargo = new JTextField(existente != null ? String.valueOf(existente.getCargoFijo()) : "0");
 
         JPanel panel = new JPanel(new GridLayout(0, 2, 8, 8));
         panel.add(new JLabel("Nombre del tramo:"));
         panel.add(txtNombre);
+        panel.add(new JLabel("Rango mínimo (kWh):"));
+        panel.add(txtMin);
+        panel.add(new JLabel("Rango máximo (vacío = sin límite):"));
+        panel.add(txtMax);
         panel.add(new JLabel("Precio por kWh (RD$):"));
         panel.add(txtPrecio);
         panel.add(new JLabel("Cargo fijo (RD$):"));
-        panel.add(txtCargoFijo);
+        panel.add(txtCargo);
 
-        int opcion = JOptionPane.showConfirmDialog(vista, panel, "Editar Tarifa",
+        String titulo = existente == null ? "Agregar Tarifa" : "Editar Tarifa";
+        int opcion = JOptionPane.showConfirmDialog(vista, panel, titulo,
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
 
-        if (opcion == JOptionPane.OK_OPTION) {
-            try {
-                t.setNombreTramo(txtNombre.getText().trim());
-                t.setPrecioKwh(Double.parseDouble(txtPrecio.getText().trim()));
-                t.setCargoFijo(Double.parseDouble(txtCargoFijo.getText().trim()));
-                if (tarifaDAO.actualizar(t)) {
-                    cargarTarifas();
-                    actualizarMonitor();
-                    JOptionPane.showMessageDialog(vista, "Tarifa actualizada.", "Listo", JOptionPane.INFORMATION_MESSAGE);
-                }
-            } catch (IllegalArgumentException ex) {
-                mostrarAviso("Revisa los valores numéricos de la tarifa.");
+        if (opcion != JOptionPane.OK_OPTION) {
+            return null;
+        }
+
+        String nombre = txtNombre.getText().trim();
+        if (nombre.isEmpty()) {
+            throw new IllegalArgumentException("El nombre del tramo es obligatorio.");
+        }
+
+        double rangoMin = Double.parseDouble(txtMin.getText().trim());
+        String maxTxt = txtMax.getText().trim();
+        Double rangoMax = maxTxt.isEmpty() ? null : Double.parseDouble(maxTxt);
+        if (rangoMin < 0 || (rangoMax != null && rangoMax <= rangoMin)) {
+            throw new IllegalArgumentException("El rango máximo debe ser mayor que el rango mínimo.");
+        }
+
+        double precio = Double.parseDouble(txtPrecio.getText().trim());
+        double cargo = Double.parseDouble(txtCargo.getText().trim());
+        int id = existente != null ? existente.getId() : 0;
+
+        return new Tarifa(id, nombre, rangoMin, rangoMax, precio, cargo);
+    }
+
+    private void agregarTarifa() {
+        try {
+            Tarifa nueva = mostrarDialogoTarifa(null);
+            if (nueva != null && tarifaDAO.insertar(nueva)) {
+                panelTarifas.getTxtTarifaBuscar().setText("");
+                cargarTarifas();
+                actualizarMonitor();
+                JOptionPane.showMessageDialog(vista, "Tarifa agregada.", "Listo", JOptionPane.INFORMATION_MESSAGE);
             }
+        } catch (NumberFormatException ex) {
+            mostrarAviso("Los rangos, precio y cargo fijo deben ser números válidos.");
+        } catch (IllegalArgumentException ex) {
+            mostrarAviso(ex.getMessage());
+        }
+    }
+
+    private void editarTarifa() {
+        int fila = panelTarifas.getTblTarifas().getSelectedRow();
+        if (fila < 0 || fila >= listaTarifasTabla.size()) {
+            mostrarAviso("Selecciona un tramo de la tabla de tarifas.");
+            return;
+        }
+        try {
+            Tarifa editada = mostrarDialogoTarifa(listaTarifasTabla.get(fila));
+            if (editada != null && tarifaDAO.actualizar(editada)) {
+                panelTarifas.getTxtTarifaBuscar().setText("");
+                cargarTarifas();
+                actualizarMonitor();
+                JOptionPane.showMessageDialog(vista, "Tarifa actualizada.", "Listo", JOptionPane.INFORMATION_MESSAGE);
+            }
+        } catch (NumberFormatException ex) {
+            mostrarAviso("Los rangos, precio y cargo fijo deben ser números válidos.");
+        } catch (IllegalArgumentException ex) {
+            mostrarAviso(ex.getMessage());
+        }
+    }
+
+    private void eliminarTarifa() {
+        int fila = panelTarifas.getTblTarifas().getSelectedRow();
+        if (fila < 0 || fila >= listaTarifasTabla.size()) {
+            mostrarAviso("Selecciona un tramo de la tabla de tarifas para eliminar.");
+            return;
+        }
+        Tarifa t = listaTarifasTabla.get(fila);
+        int confirm = JOptionPane.showConfirmDialog(vista, "¿Eliminar la tarifa \"" + t.getNombreTramo() + "\"?",
+                "Confirmar eliminación", JOptionPane.YES_NO_OPTION);
+        if (confirm == JOptionPane.YES_OPTION && tarifaDAO.eliminar(t.getId())) {
+            panelTarifas.getTxtTarifaBuscar().setText("");
+            cargarTarifas();
+            actualizarMonitor();
         }
     }
 
@@ -536,7 +673,7 @@ public class DashboardController {
         }
     }
 
-    // Historial, cierres recientes y exportación
+    // Consulta el historial completo o filtrado y actualiza los cierres recientes
     private void cargarHistorial(Integer mes, Integer anio) {
         if (mes != null && anio != null) {
             listaHistorial = registroDAO.listarPorMesYAnio(usuarioActual.getId(), mes, anio);
@@ -567,7 +704,6 @@ public class DashboardController {
             });
         }
 
-        // Si no hay filtro activo, actualiza también los 5 cierres recientes en Monitor
         if (mes == null && anio == null) {
             modeloRecientes.setRowCount(0);
             int limite = Math.min(5, listaHistorial.size());

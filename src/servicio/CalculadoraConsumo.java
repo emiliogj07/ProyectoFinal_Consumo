@@ -9,22 +9,24 @@ import java.util.Locale;
 import modelo.Electrodomestico;
 import modelo.Tarifa;
 
-// Maneja los calculos de energia (kWh), facturacion escalonada y alertas de presupuesto
+// Maneja los calculos de energia, facturacion escalonada y alertas de presupuesto
 public class CalculadoraConsumo {
 
-    // Suma el consumo mensual estimado usando el metodo polimorfico de cada subclase
+    // Suma el consumo mensual solo de los equipos encendidos
     public double calcularConsumoMensualTotal(List<Electrodomestico> equipos) {
         double totalKwh = 0.0;
         if (equipos == null) {
             return totalKwh;
         }
         for (Electrodomestico eq : equipos) {
-            totalKwh += eq.calcularConsumoMensualKwh();
+            if (eq.isEncendido()) {
+                totalKwh += eq.calcularConsumoMensualKwh();
+            }
         }
         return totalKwh;
     }
 
-    // Suma los kWh/hora unicamente de los equipos encendidos (usado por el simulador en vivo)
+    // Suma los kWh por hora de los equipos encendidos para el simulador
     public double calcularConsumoActivoPorHora(List<Electrodomestico> equipos) {
         double kwhHora = 0.0;
         if (equipos == null) {
@@ -38,7 +40,7 @@ public class CalculadoraConsumo {
         return kwhHora;
     }
 
-    // Calcula el costo total repartiendo los kWh entre los tramos tarifarios de MySQL
+    // Calcula el costo total repartiendo los kWh en los tramos de MySQL
     public double calcularCostoEscalonado(double totalKwh, List<Tarifa> tarifas) {
         if (tarifas == null || tarifas.isEmpty()) {
             return 0.0;
@@ -49,7 +51,7 @@ public class CalculadoraConsumo {
         double costoTotal = 0.0;
 
         for (Tarifa tramo : tarifas) {
-            // El cargo fijo del tramo base (0) siempre se aplica; los demas solo si se alcanzan
+            // El cargo fijo del primer tramo siempre se aplica
             if (tramo.getRangoMin() == 0) {
                 costoTotal += tramo.getCargoFijo();
             }
@@ -60,7 +62,7 @@ public class CalculadoraConsumo {
 
             double kwhEnTramo;
             if (tramo.getRangoMax() == null) {
-                // Ultimo tramo sin limite superior
+                // El ultimo tramo no tiene limite superior
                 kwhEnTramo = kwhRestantes;
             } else {
                 double capacidadTramo = tramo.getRangoMax() - limiteAnterior;
@@ -79,8 +81,12 @@ public class CalculadoraConsumo {
         return costoTotal;
     }
 
-    // Genera el texto detallado tramo por tramo (usado en la vista de tarifas y recibos TXT)
+    // Genera el desglose por tramo para la calculadora y los recibos TXT
     public String generarDesgloseTarifa(double totalKwh, List<Tarifa> tarifas) {
+        if (tarifas == null || tarifas.isEmpty()) {
+            return "No hay tarifas configuradas.\n";
+        }
+
         StringBuilder sb = new StringBuilder();
         double kwhRestantes = Math.max(0.0, totalKwh);
         double limiteAnterior = 0.0;
@@ -116,6 +122,7 @@ public class CalculadoraConsumo {
         return sb.toString();
     }
 
+    // Calcula el porcentaje consumido frente al presupuesto mensual
     public double calcularPorcentajePresupuesto(double costoActual, double presupuestoMensual) {
         if (presupuestoMensual <= 0) {
             return 0.0;
@@ -123,7 +130,7 @@ public class CalculadoraConsumo {
         return (costoActual / presupuestoMensual) * 100.0;
     }
 
-    // Evalua alertas al superar el 85% y el 100% del presupuesto del usuario
+    // Evalua el estado del presupuesto segun los umbrales de 85% y 100%
     public String evaluarEstadoPresupuesto(double costoActual, double presupuestoMensual) {
         if (presupuestoMensual <= 0) {
             return "SIN PRESUPUESTO";
