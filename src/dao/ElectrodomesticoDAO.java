@@ -135,6 +135,33 @@ public class ElectrodomesticoDAO {
         }
         return false;
     }
+    
+    public List<Electrodomestico> buscarPorCriterio(int usuarioId, String criterio) {
+    List<Electrodomestico> lista = new ArrayList<>();
+    String sql = "SELECT id, usuario_id, nombre, categoria, potencia_watts, horas_uso_diario, cantidad, encendido "
+               + "FROM electrodomesticos "
+               + "WHERE usuario_id = ? AND (CAST(id AS CHAR) LIKE ? OR nombre LIKE ? OR categoria LIKE ?) "
+               + "ORDER BY id DESC";
+    Connection conn = ConexionDB.getInstancia().getConexion();
+    if (conn == null) {
+        return lista;
+    }
+    String patron = "%" + criterio.trim() + "%";
+    try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        ps.setInt(1, usuarioId);
+        ps.setString(2, patron);
+        ps.setString(3, patron);
+        ps.setString(4, patron);
+        try (ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                lista.add(construirDesdeResultSet(rs));
+            }
+        }
+    } catch (SQLException e) {
+        System.err.println("Error al buscar electrodomesticos: " + e.getMessage());
+    }
+    return lista;
+}
 
     // Crea la subclase correspondiente segun la categoria guardada en MySQL
     private Electrodomestico construirDesdeResultSet(ResultSet rs) throws SQLException {

@@ -9,12 +9,14 @@ import java.awt.Cursor;
 import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.prefs.Preferences;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import modelo.Usuario;
+import util.ConexionDB;
 
 /**
  *
@@ -27,15 +29,18 @@ public class LoginForm extends javax.swing.JFrame {
     /**
      * Creates new form LoginForm
      */
-  private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final Preferences prefs = Preferences.userNodeForPackage(LoginForm.class);
 
     public LoginForm() {
         initComponents();
         aplicarEstilosFlatLaf();
         configurarEventosExtra();
+        cargarCorreoRecordado();
         setLocationRelativeTo(null);
     }
 
+    // Aplica estilos FlatLaf a los campos y botones del login
     private void aplicarEstilosFlatLaf() {
         txtCorreoLogin.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Correo electrónico");
         txtCorreoLogin.putClientProperty(FlatClientProperties.STYLE,
@@ -56,6 +61,16 @@ public class LoginForm extends javax.swing.JFrame {
         getRootPane().setDefaultButton(btnIngresar);
     }
 
+    // Precarga el correo si el usuario marco recordar sesion
+    private void cargarCorreoRecordado() {
+        String correoGuardado = prefs.get("correo_recordado", "");
+        if (!correoGuardado.isEmpty()) {
+            txtCorreoLogin.setText(correoGuardado);
+            chkRecordar.setSelected(true);
+        }
+    }
+
+    // Conecta el clic de la etiqueta de registro
     private void configurarEventosExtra() {
         lblRegistro.addMouseListener(new MouseAdapter() {
             @Override
@@ -65,6 +80,7 @@ public class LoginForm extends javax.swing.JFrame {
         });
     }
 
+    // Muestra el formulario modal para registrar una nueva cuenta
     private void abrirDialogoRegistro() {
         JTextField txtNombre = new JTextField();
         JTextField txtCorreo = new JTextField();
@@ -85,6 +101,11 @@ public class LoginForm extends javax.swing.JFrame {
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
 
         if (opcion == JOptionPane.OK_OPTION) {
+            if (ConexionDB.getInstancia().getConexion() == null) {
+                JOptionPane.showMessageDialog(this, "No se pudo conectar con MySQL. Verifica que el servicio esté activo.",
+                        "Error de conexión", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
             try {
                 String nombre = txtNombre.getText().trim();
                 String correo = txtCorreo.getText().trim();
@@ -225,12 +246,12 @@ public class LoginForm extends javax.swing.JFrame {
             .addGroup(layout.createSequentialGroup()
                 .addComponent(panelIzquierdo, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(0, 0, Short.MAX_VALUE)
-                .addComponent(panelDerecho, javax.swing.GroupLayout.PREFERRED_SIZE, 432, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addComponent(panelDerecho, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addComponent(panelIzquierdo, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-            .addComponent(panelDerecho, javax.swing.GroupLayout.DEFAULT_SIZE, 500, Short.MAX_VALUE)
+            .addComponent(panelDerecho, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
         );
 
         pack();
@@ -251,10 +272,22 @@ public class LoginForm extends javax.swing.JFrame {
             return;
         }
 
+        if (ConexionDB.getInstancia().getConexion() == null) {
+            JOptionPane.showMessageDialog(this, "No se pudo conectar con MySQL. Verifica que el servicio esté activo.",
+                    "Error de conexión", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
         Usuario usuario = usuarioDAO.autenticar(correo, pass);
         if (usuario == null) {
             JOptionPane.showMessageDialog(this, "Correo o contraseña incorrectos.", "Acceso denegado", JOptionPane.ERROR_MESSAGE);
             return;
+        }
+
+        if (chkRecordar.isSelected()) {
+            prefs.put("correo_recordado", correo);
+        } else {
+            prefs.remove("correo_recordado");
         }
 
         new MainDashboard(usuario).setVisible(true);
