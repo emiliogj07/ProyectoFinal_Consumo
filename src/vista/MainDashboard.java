@@ -5,10 +5,19 @@
 package vista;
 import com.formdev.flatlaf.FlatClientProperties;
 import controlador.DashboardController;
+import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import modelo.Usuario;
 
 /**
@@ -22,16 +31,23 @@ public class MainDashboard extends javax.swing.JFrame {
     /**
      * Creates new form MainDashboard
      */
-   private CardLayout cardLayout;
+private CardLayout cardLayout;
     private PanelMonitor panelMonitor;
     private PanelElectrodomesticos panelElectrodomesticos;
     private PanelTarifas panelTarifas;
     private PanelHistorial panelHistorial;
+    private PanelAcercaDe panelAcercaDe;
+    private JButton btnNavAcercaDe;
+    private JButton btnSalir;
 
+    /**
+     * Creates new form MainDashboard
+     */
     public MainDashboard() {
         initComponents();
+        reorganizarSidebar();
         configurarPaneles();
-        aplicarEstilosSidebar();
+        actualizarBotonActivo("MONITOR");
         setLocationRelativeTo(null);
     }
 
@@ -41,7 +57,64 @@ public class MainDashboard extends javax.swing.JFrame {
         new DashboardController(this, usuario);
     }
 
-    // Registra los cuatro paneles dentro de panelContenido usando CardLayout
+    // Reordena el menu lateral e integra las opciones Acerca de y Salir
+    private void reorganizarSidebar() {
+        btnNavAcercaDe = new JButton("Acerca de");
+        btnSalir = new JButton("Salir");
+
+        panelSidebar.removeAll();
+        panelSidebar.setLayout(new BorderLayout());
+        panelSidebar.setMinimumSize(new Dimension(220, 650));
+        panelSidebar.setPreferredSize(new Dimension(220, 650));
+        panelSidebar.setMaximumSize(new Dimension(220, Integer.MAX_VALUE));
+
+        JPanel panelTop = new JPanel();
+        panelTop.setOpaque(false);
+        panelTop.setLayout(new BoxLayout(panelTop, BoxLayout.Y_AXIS));
+        panelTop.setBorder(BorderFactory.createEmptyBorder(30, 16, 16, 16));
+
+        lblLogotitulo.setAlignmentX(Component.LEFT_ALIGNMENT);
+        lblLogoSub.setAlignmentX(Component.LEFT_ALIGNMENT);
+        panelTop.add(lblLogotitulo);
+        panelTop.add(Box.createVerticalStrut(4));
+        panelTop.add(lblLogoSub);
+        panelTop.add(Box.createVerticalStrut(28));
+
+        JButton[] navBotones = {btnNavMonitor, btnNavEquipos, btnNavTarifas, btnNavHistorial, btnNavAcercaDe};
+        for (JButton btn : navBotones) {
+            configurarBotonSidebar(btn);
+            panelTop.add(btn);
+            panelTop.add(Box.createVerticalStrut(8));
+        }
+
+        JPanel panelBottom = new JPanel();
+        panelBottom.setOpaque(false);
+        panelBottom.setLayout(new BoxLayout(panelBottom, BoxLayout.Y_AXIS));
+        panelBottom.setBorder(BorderFactory.createEmptyBorder(8, 16, 22, 16));
+
+        configurarBotonSidebar(btnCerrarSesion);
+        configurarBotonSidebar(btnSalir);
+        panelBottom.add(btnCerrarSesion);
+        panelBottom.add(Box.createVerticalStrut(8));
+        panelBottom.add(btnSalir);
+
+        panelSidebar.add(panelTop, BorderLayout.NORTH);
+        panelSidebar.add(panelBottom, BorderLayout.SOUTH);
+        panelSidebar.revalidate();
+        panelSidebar.repaint();
+    }
+
+    // Aplica tamano, fuente y cursor uniforme a los botones del menu lateral
+    private void configurarBotonSidebar(JButton btn) {
+        btn.setHorizontalAlignment(SwingConstants.LEFT);
+        btn.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        btn.setPreferredSize(new Dimension(188, 38));
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btn.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+    }
+
+    // Registra los paneles dentro de panelContenido usando CardLayout
     private void configurarPaneles() {
         cardLayout = new CardLayout();
         panelContenido.setLayout(cardLayout);
@@ -50,11 +123,13 @@ public class MainDashboard extends javax.swing.JFrame {
         panelElectrodomesticos = new PanelElectrodomesticos();
         panelTarifas = new PanelTarifas();
         panelHistorial = new PanelHistorial();
+        panelAcercaDe = new PanelAcercaDe();
 
         panelContenido.add(panelMonitor, "MONITOR");
         panelContenido.add(panelElectrodomesticos, "EQUIPOS");
         panelContenido.add(panelTarifas, "TARIFAS");
         panelContenido.add(panelHistorial, "HISTORIAL");
+        panelContenido.add(panelAcercaDe, "ACERCA_DE");
     }
 
     public void mostrarVista(String nombreVista) {
@@ -62,34 +137,29 @@ public class MainDashboard extends javax.swing.JFrame {
         actualizarBotonActivo(nombreVista);
     }
 
-    // Adapta los colores de los botones según si el sidebar es claro u oscuro
-    private void aplicarEstilosSidebar() {
-        JButton[] botones = {btnNavMonitor, btnNavEquipos, btnNavTarifas, btnNavHistorial, btnCerrarSesion};
-        for (JButton btn : botones) {
-            btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        }
-        actualizarBotonActivo("MONITOR");
-    }
-
+    // Resalta el boton activo segun el color de fondo del menu lateral
+    // Aplica colores visibles a los botones del menu lateral segun el fondo
     private void actualizarBotonActivo(String nombreVista) {
         Color bg = panelSidebar.getBackground();
         boolean esOscuro = (bg.getRed() + bg.getGreen() + bg.getBlue()) / 3 < 128;
 
         String normal = esOscuro
-                ? "arc: 8; background: null; foreground: #CBD5E1; hoverBackground: #334155; borderWidth: 0; margin: 6,12,6,12"
-                : "arc: 8; background: null; foreground: #475569; hoverBackground: #F1F5F9; borderWidth: 0; margin: 6,12,6,12";
+                ? "arc: 8; background: #192F59; foreground: #E2E8F0; hoverBackground: #254175; pressedBackground: #1E3A6D; borderWidth: 0; focusWidth: 0; margin: 6,12,6,12"
+                : "arc: 8; background: #FFFFFF; foreground: #334155; hoverBackground: #F1F5F9; borderWidth: 0; focusWidth: 0; margin: 6,12,6,12";
         String activo = esOscuro
-                ? "arc: 8; background: #0A66FF; foreground: #FFFFFF; hoverBackground: #0052D9; borderWidth: 0; font: bold; margin: 6,12,6,12"
-                : "arc: 8; background: #EFF6FF; foreground: #0A66FF; hoverBackground: #DBEAFE; borderWidth: 0; font: bold; margin: 6,12,6,12";
+                ? "arc: 8; background: #0A66FF; foreground: #FFFFFF; hoverBackground: #0052D9; borderWidth: 0; focusWidth: 0; font: bold; margin: 6,12,6,12"
+                : "arc: 8; background: #EFF6FF; foreground: #0A66FF; hoverBackground: #DBEAFE; borderWidth: 0; focusWidth: 0; font: bold; margin: 6,12,6,12";
         String salir = esOscuro
-                ? "arc: 8; background: null; foreground: #FCA5A5; hoverBackground: #7F1D1D; borderWidth: 0; margin: 6,12,6,12"
-                : "arc: 8; background: null; foreground: #DC2626; hoverBackground: #FEE2E2; borderWidth: 0; margin: 6,12,6,12";
+                ? "arc: 8; background: #192F59; foreground: #FCA5A5; hoverBackground: #7F1D1D; pressedBackground: #991B1B; borderWidth: 0; focusWidth: 0; margin: 6,12,6,12"
+                : "arc: 8; background: #FFFFFF; foreground: #DC2626; hoverBackground: #FEE2E2; borderWidth: 0; focusWidth: 0; margin: 6,12,6,12";
 
         btnNavMonitor.putClientProperty(FlatClientProperties.STYLE, "MONITOR".equals(nombreVista) ? activo : normal);
         btnNavEquipos.putClientProperty(FlatClientProperties.STYLE, "EQUIPOS".equals(nombreVista) ? activo : normal);
         btnNavTarifas.putClientProperty(FlatClientProperties.STYLE, "TARIFAS".equals(nombreVista) ? activo : normal);
         btnNavHistorial.putClientProperty(FlatClientProperties.STYLE, "HISTORIAL".equals(nombreVista) ? activo : normal);
-        btnCerrarSesion.putClientProperty(FlatClientProperties.STYLE, salir);
+        btnNavAcercaDe.putClientProperty(FlatClientProperties.STYLE, "ACERCA_DE".equals(nombreVista) ? activo : normal);
+        btnCerrarSesion.putClientProperty(FlatClientProperties.STYLE, normal);
+        btnSalir.putClientProperty(FlatClientProperties.STYLE, salir);
     }
 
     public PanelMonitor getPanelMonitor() { return panelMonitor; }
@@ -100,7 +170,9 @@ public class MainDashboard extends javax.swing.JFrame {
     public JButton getBtnNavEquipos() { return btnNavEquipos; }
     public JButton getBtnNavTarifas() { return btnNavTarifas; }
     public JButton getBtnNavHistorial() { return btnNavHistorial; }
+    public JButton getBtnNavAcercaDe() { return btnNavAcercaDe; }
     public JButton getBtnCerrarSesion() { return btnCerrarSesion; }
+    public JButton getBtnSalir() { return btnSalir; }
 
     /**
      * This method is called from within the constructor to initialize the form.

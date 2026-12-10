@@ -4,8 +4,19 @@
  */
 package vista;
 import com.formdev.flatlaf.FlatClientProperties;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridLayout;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 
 /**
  *
@@ -16,11 +27,74 @@ public class PanelElectrodomesticos extends javax.swing.JPanel {
     /**
      * Creates new form PanelElectrodomesticos
      */
-  public PanelElectrodomesticos() {
+ private JTextField txtEqBuscar;
+    private JButton btnEqBuscar;
+    private JButton btnEqVerTodos;
+
+    public PanelElectrodomesticos() {
         initComponents();
+        reorganizarDiseno();
         aplicarEstilos();
     }
 
+    // Reordena los botones existentes y agrega la barra de busqueda
+    private void reorganizarDiseno() {
+        txtEqBuscar = new JTextField(22);
+        txtEqBuscar.setPreferredSize(new Dimension(250, 30));
+        btnEqBuscar = new JButton("Buscar");
+        btnEqVerTodos = new JButton("Ver Todos");
+
+        removeAll();
+        setBackground(new Color(241, 245, 249));
+        setLayout(new BorderLayout(0, 14));
+        setBorder(BorderFactory.createEmptyBorder(22, 26, 22, 26));
+
+        JPanel header = new JPanel(new GridLayout(2, 1, 0, 4));
+        header.setOpaque(false);
+        header.add(jLabel1);
+        header.add(jLabel2);
+
+        jPanel1.removeAll();
+        jPanel1.setBackground(Color.WHITE);
+        jPanel1.setLayout(new BorderLayout(0, 12));
+        jPanel1.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(226, 232, 240)),
+                BorderFactory.createEmptyBorder(14, 16, 16, 16)));
+
+        JPanel barraSuperior = new JPanel(new GridLayout(2, 1, 0, 8));
+        barraSuperior.setOpaque(false);
+
+        JPanel filaAcciones = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        filaAcciones.setOpaque(false);
+        filaAcciones.add(btnEqAgregar);
+        filaAcciones.add(btnEqEditar);
+        filaAcciones.add(btnEqEliminar);
+        filaAcciones.add(btnEqToggle);
+        filaAcciones.add(btnEqImportar);
+
+        JPanel filaBusqueda = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        filaBusqueda.setOpaque(false);
+        JLabel lblBuscar = new JLabel("Buscar:");
+        lblBuscar.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        lblBuscar.setForeground(new Color(51, 65, 85));
+        filaBusqueda.add(lblBuscar);
+        filaBusqueda.add(txtEqBuscar);
+        filaBusqueda.add(btnEqBuscar);
+        filaBusqueda.add(btnEqVerTodos);
+
+        barraSuperior.add(filaAcciones);
+        barraSuperior.add(filaBusqueda);
+
+        jPanel1.add(barraSuperior, BorderLayout.NORTH);
+        jPanel1.add(jScrollPane1, BorderLayout.CENTER);
+
+        add(header, BorderLayout.NORTH);
+        add(jPanel1, BorderLayout.CENTER);
+        revalidate();
+        repaint();
+    }
+
+    // Aplica los estilos de FlatLaf a botones y campo de busqueda
     private void aplicarEstilos() {
         String primario = "arc: 8; background: #0A66FF; foreground: #FFFFFF; hoverBackground: #0052D9; borderWidth: 0; font: bold";
         String secundario = "arc: 8; background: #FFFFFF; foreground: #0F172A; hoverBackground: #E2E8F0; borderColor: #CBD5E1; borderWidth: 1";
@@ -31,6 +105,16 @@ public class PanelElectrodomesticos extends javax.swing.JPanel {
         btnEqEliminar.putClientProperty(FlatClientProperties.STYLE, peligro);
         btnEqToggle.putClientProperty(FlatClientProperties.STYLE, secundario);
         btnEqImportar.putClientProperty(FlatClientProperties.STYLE, secundario);
+        btnEqBuscar.putClientProperty(FlatClientProperties.STYLE, primario);
+        btnEqVerTodos.putClientProperty(FlatClientProperties.STYLE, secundario);
+
+        txtEqBuscar.putClientProperty(FlatClientProperties.STYLE, "arc: 8; margin: 2,8,2,8");
+        txtEqBuscar.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "ID, nombre o categoría...");
+
+        JButton[] botones = {btnEqAgregar, btnEqEditar, btnEqEliminar, btnEqToggle, btnEqImportar, btnEqBuscar, btnEqVerTodos};
+        for (JButton btn : botones) {
+            btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        }
     }
 
     public JButton getBtnEqAgregar() { return btnEqAgregar; }
@@ -38,6 +122,9 @@ public class PanelElectrodomesticos extends javax.swing.JPanel {
     public JButton getBtnEqEliminar() { return btnEqEliminar; }
     public JButton getBtnEqToggle() { return btnEqToggle; }
     public JButton getBtnEqImportar() { return btnEqImportar; }
+    public JTextField getTxtEqBuscar() { return txtEqBuscar; }
+    public JButton getBtnEqBuscar() { return btnEqBuscar; }
+    public JButton getBtnEqVerTodos() { return btnEqVerTodos; }
     public JTable getTblElectrodomesticos() { return tblElectrodomesticos; }
 
     /**
